@@ -49,17 +49,6 @@ gnome-extensions enable smooth-overview-exit@gdndzzk.github.io
 - GNOME Shell 49
 - GNOME Shell 50
 
-## Automated Release & EGO Upload / CI/CD 自动发布
-
-Pushing a version tag (e.g. `v1.0.0`) or manually triggering the **Release & Upload to EGO** workflow will automatically validate, pack, create a GitHub Release, and upload the bundle to `extensions.gnome.org`.
-
-Configure these repository secrets once:
-
-```bash
-gh secret set EGO_USERNAME --repo GDNDZZK/smooth-overview-exit
-gh secret set EGO_PASSWORD --repo GDNDZZK/smooth-overview-exit
-```
-
 ## License
 
 GPL-3.0-or-later
