@@ -1,0 +1,12 @@
+{
+  "uuid": "smooth-overview-exit@gdndzzk.github.io",
+  "name": "Smooth Overview Exit",
+  "description": "Fixes a GNOME Shell 48.3+ regression where exiting the Activities Overview with a 3-finger touchpad swipe stalls on the last non-zero frame until fingers are lifted.",
+  "shell-version": [
+    "48",
+    "49",
+    "50"
+  ],
+  "url": "https://github.com/GDNDZZK/smooth-overview-exit",
+  "version": 1
+}
