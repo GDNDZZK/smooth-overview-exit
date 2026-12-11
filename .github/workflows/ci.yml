@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check extension.js syntax
+        run: node --input-type=module --check < extension.js
+
+      - name: Validate metadata.json
+        run: |
+          python3 - << 'EOF'
+          import json
+          with open("metadata.json", encoding="utf-8") as f:
+              meta = json.load(f)
+          for key in ("uuid", "name", "description", "shell-version", "url"):
+              assert meta.get(key), f"Missing required key: {key}"
+          assert "version" not in meta, "Deprecated 'version' field must not be set for EGO"
+          print("metadata.json OK:", meta["uuid"])
+          EOF
+
+      - name: Pack extension bundle
+        run: |
+          UUID=$(python3 -c 'import json; print(json.load(open("metadata.json"))["uuid"])')
+          zip -9 "${UUID}.shell-extension.zip" extension.js metadata.json LICENSE
+          unzip -l "${UUID}.shell-extension.zip"
+          python3 -c 'import sys; sys.path.insert(0, "scripts"); import importlib.util; spec = importlib.util.spec_from_file_location("m", "scripts/ego-upload.py"); mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod); mod.validate_zip(sys.argv[1])' "${UUID}.shell-extension.zip"

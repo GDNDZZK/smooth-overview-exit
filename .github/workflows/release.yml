@@ -1,0 +1,70 @@
+name: Release & Upload to EGO
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      upload_ego:
+        description: "Upload packed extension to extensions.gnome.org"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate extension
+        run: |
+          node --input-type=module --check < extension.js
+          python3 - << 'EOF'
+          import json
+          with open("metadata.json", encoding="utf-8") as f:
+              meta = json.load(f)
+          for key in ("uuid", "name", "description", "shell-version", "url"):
+              assert meta.get(key), f"Missing required key: {key}"
+          assert "version" not in meta, "Deprecated 'version' field must not be set for EGO"
+          EOF
+
+      - name: Pack extension bundle
+        id: pack
+        run: |
+          UUID=$(python3 -c 'import json; print(json.load(open("metadata.json"))["uuid"])')
+          ZIP="${UUID}.shell-extension.zip"
+          zip -9 "$ZIP" extension.js metadata.json LICENSE
+          unzip -l "$ZIP"
+          echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
+          echo "uuid=$UUID" >> "$GITHUB_OUTPUT"
+
+      - name: Upload bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: extension-bundle
+          path: ${{ steps.pack.outputs.zip }}
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${{ steps.pack.outputs.zip }}" --clobber
+          else
+            gh release create "$TAG" "${{ steps.pack.outputs.zip }}" \
+              --title "Smooth Overview Exit ${TAG}" \
+              --generate-notes
+          fi
+
+      - name: Upload to extensions.gnome.org
+        if: github.event_name == 'push' || inputs.upload_ego
+        env:
+          EGO_USERNAME: ${{ secrets.EGO_USERNAME }}
+          EGO_PASSWORD: ${{ secrets.EGO_PASSWORD }}
+        run: python3 scripts/ego-upload.py "${{ steps.pack.outputs.zip }}"
