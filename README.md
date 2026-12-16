@@ -1,12 +1,17 @@
 # Smooth Overview Exit
 
-A tiny GNOME Shell extension that fixes a regression introduced in **GNOME Shell 48.3** where exiting the Activities Overview via a 3-finger touchpad swipe stalls on the last non-zero frame until you lift your fingers.
+A tiny GNOME Shell extension that works around two touchpad gesture regressions introduced in **GNOME Shell 48.3** (commit `fb30a942` / [!3777](https://gitlab.gnome.org/GNOME/gnome-shell/-/merge_requests/3777)):
 
-一个极简的 GNOME Shell 扩展，用于修复自 **GNOME Shell 48.3** 引入的触控板手势回归问题：在活动界面用三指下滑退出时，画面会卡在最后一个非零帧，直到松开手指才完成动画。
+1. Exiting the Activities Overview with a 3-finger downward swipe stalls on the last non-zero frame until you lift your fingers.
+2. Doing a 3-finger downward swipe on the desktop (`HIDDEN`) throws `Error: Invalid overview shown transition from HIDDEN to HIDING` in the journal and skips `controls.gestureEnd()` cleanup.
 
-## Root Cause / 原因分析
+Upstream tracking:
+- Issue: https://gitlab.gnome.org/GNOME/gnome-shell/-/issues/9585
+- Merge Request: https://gitlab.gnome.org/GNOME/gnome-shell/-/merge_requests/4598
 
-In GNOME Shell 48.3+, `js/ui/overview.js` added an early return at the top of `_gestureUpdate()`:
+## Root Cause
+
+In GNOME Shell 48.3+, `js/ui/overview.js` added an unconditional `if (progress === 0) return;` at the top of `_gestureUpdate()`:
 
 ```js
 _gestureUpdate(tracker, progress) {
@@ -21,15 +26,17 @@ _gestureUpdate(tracker, progress) {
 }
 ```
 
-This check was meant to prevent downward swipes on the desktop (`!this._shown`) from entering the overview. However, because it returns unconditionally when `progress === 0`, exiting an already-open overview (`this._shown === true`) drops the final `progress = 0` update once the swipe clamps to `0`. The overview stays stuck at the previous non-zero progress value until the fingers are lifted and `_gestureEnd()` runs.
+- When exiting an already-open overview (`this._shown === true`), once the swipe clamps to `0`, `_gestureUpdate()` returns early and drops the final `controls.gestureProgress(0)` update until fingers are lifted.
+- When swiping down on the desktop (`_shownState === 'HIDDEN'`), `_gestureUpdate()` returns early so the overview never leaves `HIDDEN`, but `_gestureEnd()` still unconditionally calls `_changeShownState(OverviewShownState.HIDING)`, throwing an error before `controls.gestureEnd()` can run `prepareToLeaveOverview()` and reset `gestureInProgress`.
 
-## How This Extension Fixes It / 修复原理
+## How This Extension Works
 
-This extension listens to `Main.overview._swipeTracker`'s `update` signal and dispatches the missing `controls.gestureProgress(0)` only when `progress === 0 && Main.overview._shown`, preserving the desktop guard while letting the exit gesture smoothly reach `0` before finger release.
+1. Connects to `Main.overview._swipeTracker`'s `update` signal and dispatches the missing `controls.gestureProgress(0)` when `progress === 0 && Main.overview._shown`.
+2. Uses `InjectionManager` to intercept `Main.overview._swipeTracker.emit('end', duration, 0)` when `Main.overview._shownState === 'HIDDEN'`, running `controls.gestureEnd(0, duration)` directly so `gestureInProgress` and `prepareToLeaveOverview()` are cleaned up without triggering the invalid `HIDDEN -> HIDING` transition.
 
-If GNOME Shell fixes this upstream in the future, the extension automatically becomes a no-op (`controls._stateAdjustment.value` is already `0`).
+Once fixed upstream, the extension stays harmless and cleanly restores everything on `disable()`.
 
-## Installation / 安装方法
+## Installation
 
 ```bash
 git clone https://github.com/GDNDZZK/smooth-overview-exit.git
@@ -43,7 +50,7 @@ On Wayland, log out and log back in so GNOME Shell detects the newly installed e
 gnome-extensions enable smooth-overview-exit@gdndzzk.github.io
 ```
 
-## Supported GNOME Shell Versions / 支持版本
+## Supported GNOME Shell Versions
 
 - GNOME Shell 48 (48.3+)
 - GNOME Shell 49
