@@ -1,12 +1,12 @@
 {
   "uuid": "smooth-overview-exit@gdndzzk.github.io",
   "name": "Smooth Overview Exit",
-  "description": "Works around two touchpad gesture regressions in GNOME Shell 48.3+ (commit fb30a942): exiting the overview stalls on the last non-zero frame until fingers are lifted, and swiping down on the desktop logs an invalid HIDDEN to HIDING transition error.\n\nUpstream MR: https://gitlab.gnome.org/GNOME/gnome-shell/-/merge_requests/4598",
+  "description": "Works around two touchpad gesture regressions in GNOME Shell 48.3+: exiting the overview stalls on the last non-zero frame until fingers are lifted, and swiping down on the desktop logs an invalid HIDDEN to HIDING transition error.\n\nhttps://gitlab.gnome.org/GNOME/gnome-shell/-/work_items/9585",
   "shell-version": [
     "48",
     "49",
     "50"
   ],
   "url": "https://github.com/GDNDZZK/smooth-overview-exit",
-  "version-name": "1.1.0"
+  "version-name": "1.1.1"
 }
